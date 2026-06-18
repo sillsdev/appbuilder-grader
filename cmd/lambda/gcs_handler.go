@@ -1,6 +1,7 @@
 package main
 
 import (
+	"appbuilder-grader/grader"
 	"context"
 	"io"
 	"log"
@@ -141,4 +142,5 @@ func (h *GCSHandler) FetchAnalytics(ctx context.Context, developerBucketId strin
 		}
 		log.Printf("Downloaded analytics file: %s", localFilePath)
 	}
+	grader.HasGCSAccess = true;
 }

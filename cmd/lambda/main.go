@@ -122,7 +122,6 @@ func HandleLambda(ctx context.Context, request LambdaRequest) (LambdaResponse, e
 	}
 
 	fmt.Printf("Grading Complete! Overall Percentage: %.2f%%\n", report.Percentage)
-
 	json, err := reporter.ExportJSON(report, "")
 	if err != nil {
 		return LambdaResponse{}, err

@@ -2,10 +2,14 @@ package grader
 
 import (
 	"appbuilder-grader/models"
+	"encoding/csv"
 	"os"
 	"path/filepath"
 	"strings"
 )
+
+// Global mutable variable - do we have access to GCS for install information checks?
+var HasGCSAccess = false
 
 func (g *Grader) checkPlayStorePresence() models.Category {
 	cat := models.Category{
@@ -22,6 +26,7 @@ func (g *Grader) checkPlayStorePresence() models.Category {
 	cat.LineItems = append(cat.LineItems, g.checkTabletScreenshots())
 	cat.LineItems = append(cat.LineItems, g.checkEnhancedScreenshots())
 	cat.LineItems = append(cat.LineItems, g.checkDemoVideo())
+	cat.LineItems = append(cat.LineItems, g.checkInstallInformation())
 
 	return cat
 }
@@ -147,6 +152,73 @@ func (g *Grader) checkDemoVideo() models.LineItem {
 			item.Score = 1.0
 			item.Status = models.StatusPass
 			item.SetDetails("details.demo_video_found", listing.locale)
+			return item
+		}
+	}
+	return item
+}
+
+// Check Active Device Installs from GCS files
+func (g *Grader) checkInstallInformation() models.LineItem {
+	item := models.LineItem{
+		Name:        "line_items.install_information_name",
+		Description: "line_items.install_information_desc",
+		MaxScore:    1.0,
+		Status:      models.StatusSuggested,
+		Details:     "details.install_information_missing",
+	}
+
+	if !HasGCSAccess {
+		item.Status = models.StatusIgnored
+		item.SetDetails("details.install_information_no_gcs_access")
+		return item
+	}
+
+	// analytics files should have been downloaded to /tmp/analytics/ by the lambda handler if GCS access is available
+	analyticsDir := "/tmp/analytics/"
+	files, err := os.ReadDir(analyticsDir)
+	if err != nil {
+		item.SetDetails("details.install_information_gcs_access_error", err.Error())
+		return item
+	}
+	// Look for files matching installs_[package_name]_yyyyMM_overview.csv and extract install numbers
+	for _, file := range files {
+		if file.IsDir() || !strings.HasPrefix(file.Name(), "installs_") || !strings.HasSuffix(file.Name(), "_overview.csv") {
+			continue
+		}
+		// csv
+		path := filepath.Join(analyticsDir, file.Name())
+		file, err := os.Open(path)
+		if err != nil {
+			continue
+		}
+		defer file.Close()
+		records, err := csv.NewReader(file).ReadAll()
+		if err != nil {
+			continue
+		}
+		// Look for "Active Device Installs" column and extract the value
+		header := records[0]
+		activeInstallsIndex := -1
+		for i, col := range header {
+			if strings.EqualFold(col, "Active Device Installs") {
+				activeInstallsIndex = i
+				break
+			}
+		}
+		if activeInstallsIndex == -1 {
+			continue
+		}
+		if len(records) < 2 || activeInstallsIndex >= len(records[1]) {
+			continue
+		}
+		// Get first and last record values for Active Device Installs
+		firstValue := records[1][activeInstallsIndex]
+		lastValue := records[len(records)-1][activeInstallsIndex]
+		if firstValue != lastValue {
+			item.Score = 1.0
+			item.Status = models.StatusPass
+			item.SetDetails("details.install_information_found", firstValue, lastValue)
 			return item
 		}
 	}
