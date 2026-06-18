@@ -2,12 +2,14 @@ package main
 
 import (
 	"appbuilder-grader/cmd"
+	"appbuilder-grader/grader"
+	"appbuilder-grader/loc"
 	"appbuilder-grader/reporter"
-	"appbuilder-grader/runner"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path"
@@ -52,6 +54,7 @@ type LambdaRequest struct {
 	Project      	Project `json:"project"`
 	PublisherId  	string  `json:"publisherId"`
 	ReportLanguage 	string  `json:"reportLanguage"`
+	GCSBucket		string  `json:"gcsBucket"`
 }
 
 type LambdaResponse struct {
@@ -95,10 +98,29 @@ func HandleLambda(ctx context.Context, request LambdaRequest) (LambdaResponse, e
 		lang = "en"
 	}
 
-	report, err := runner.Evaluate(targetDir, lang)
+	if err := loc.Init(lang); err != nil {
+		log.Printf("Warning: Failed to load language '%s': %v\n", lang, err)
+	}
+
+	awsCfg, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
 		return LambdaResponse{}, err
 	}
+	client := s3.NewFromConfig(awsCfg)
+
+	gcsHandler := NewGCSHandler(request.GCSBucket, request.PublisherId, client)
+	gcsHandler.FetchGCSSecrets(ctx)
+
+	g := grader.NewGrader(targetDir)
+
+	gcsHandler.FetchAnalytics(ctx, request.Project.AppId, g.AppDef.Package)
+
+	report, err := g.Evaluate()
+
+	if err != nil {
+		return LambdaResponse{}, err
+	}
+
 	fmt.Printf("Grading Complete! Overall Percentage: %.2f%%\n", report.Percentage)
 
 	json, err := reporter.ExportJSON(report, "")
@@ -111,12 +133,7 @@ func HandleLambda(ctx context.Context, request LambdaRequest) (LambdaResponse, e
 		return LambdaResponse{}, err
 	}
 
-	awsCfg, err := config.LoadDefaultConfig(ctx)
-	if err != nil {
-		return LambdaResponse{}, err
-	}
 	fmt.Println("Exported JSON and HTML. Uploading to S3...")
-	client := s3.NewFromConfig(awsCfg)
 
 	uploadStart := time.Now()
 	defer func() {

@@ -2,8 +2,9 @@ package main
 
 import (
 	"appbuilder-grader/cmd"
+	"appbuilder-grader/grader"
+	"appbuilder-grader/loc"
 	"appbuilder-grader/reporter"
-	"appbuilder-grader/runner"
 	"errors"
 	"flag"
 	"fmt"
@@ -44,7 +45,13 @@ func RunCLI(args []string) error {
 
 	fmt.Printf("Analyzing directory: %s\n", *targetDir)
 
-	report, err := runner.Evaluate(*targetDir, *lang)
+	if err := loc.Init(*lang); err != nil {
+		log.Printf("Warning: Failed to load language '%s': %v\n",* lang, err)
+	}
+
+	g := grader.NewGrader(*targetDir)
+	report, err := g.Evaluate()
+
 	if err != nil {
 		return err
 	}

@@ -16,7 +16,7 @@ type Grader struct {
 
 // NewGrader creates a new grader for the specified directory
 func NewGrader(targetDir string) *Grader {
-	grader := &Grader{TargetDir: targetDir}
+	grader := &Grader{TargetDir: targetDir }
 
 	// Try to find and parse .appDef file
 	appDefPath := filepath.Join(targetDir, "*.appDef")
