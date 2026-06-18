@@ -9,6 +9,8 @@ This grader is packaged into [Scripture App Builder](https://software.sil.org/sc
 - Automated analysis of Google Play app analytics and project settings
 - Intuitive report generation in HTML and JSON
 
+The lambda binary is about 55 MB, compared to 5 MB for the local CLI binary, due to packaging of AWS and Google Cloud.
+
 ## Usage
 
 The easiest way to use this project is to generate a report using Scripture App Builder or on Scriptoria.
