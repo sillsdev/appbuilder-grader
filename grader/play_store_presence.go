@@ -3,13 +3,18 @@ package grader
 import (
 	"appbuilder-grader/models"
 	"encoding/csv"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/transform"
 )
 
 // Global mutable variable - do we have access to GCS for install information checks?
-var HasGCSAccess = false
+var HasGCSAccess = true
 
 func (g *Grader) checkPlayStorePresence() models.Category {
 	cat := models.Category{
@@ -190,35 +195,49 @@ func (g *Grader) checkInstallInformation() models.LineItem {
 		path := filepath.Join(analyticsDir, file.Name())
 		file, err := os.Open(path)
 		if err != nil {
+			fmt.Printf("Error opening CSV file %s: %v\n", path, err)
 			continue
 		}
 		defer file.Close()
-		records, err := csv.NewReader(file).ReadAll()
+		utf8Reader := transform.NewReader(file, unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewDecoder())
+		rawContent, err := io.ReadAll(utf8Reader)
 		if err != nil {
+			fmt.Printf("Error reading CSV file %s: %v\n", file.Name(), err)
+			continue
+		}
+		records, err := csv.NewReader(strings.NewReader(strings.TrimSpace(string(rawContent)))).ReadAll()
+		if err != nil {
+			fmt.Printf("Error parsing CSV file %s: %v\n", file.Name(), err)
 			continue
 		}
 		// Look for "Active Device Installs" column and extract the value
 		header := records[0]
+		dateIndex := -1
 		activeInstallsIndex := -1
 		for i, col := range header {
+			if strings.EqualFold(col, "Date") {
+				dateIndex = i
+			}
 			if strings.EqualFold(col, "Active Device Installs") {
 				activeInstallsIndex = i
 				break
 			}
 		}
 		if activeInstallsIndex == -1 {
+			fmt.Printf("Column 'Active Device Installs' not found in file %s\n", file.Name())
 			continue
 		}
 		if len(records) < 2 || activeInstallsIndex >= len(records[1]) {
+			fmt.Printf("No data rows found in file %s or 'Active Device Installs' column index out of range\n", file.Name())
 			continue
 		}
 		// Get first and last record values for Active Device Installs
-		firstValue := records[1][activeInstallsIndex]
-		lastValue := records[len(records)-1][activeInstallsIndex]
-		if firstValue != lastValue {
+		firstValue := records[1]
+		lastValue := records[len(records)-1]
+		if firstValue[activeInstallsIndex] != lastValue[activeInstallsIndex] || firstValue[activeInstallsIndex] != "0" {
 			item.Score = 1.0
 			item.Status = models.StatusPass
-			item.SetDetails("details.install_information_found", firstValue, lastValue)
+			item.SetDetails("details.install_information_found", firstValue[activeInstallsIndex], lastValue[activeInstallsIndex], firstValue[dateIndex], lastValue[dateIndex])
 			return item
 		}
 	}

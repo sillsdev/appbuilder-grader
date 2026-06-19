@@ -3,6 +3,8 @@
 A basic grading utility for AppBuilder projects. Used to understand what AppBuilder features could be better utilized. 
 This grader is packaged into [Scripture App Builder](https://software.sil.org/scriptureappbuilder/) for local project analysis and [Scriptoria](https://software.sil.org/scriptoria/) through AWS Lambda/S3 for easy viewing and administrative convenience. 
 
+The staging lambda is kept up to date with the `main` branch and the production lambda is kept up to date with the most recent release (which is also packaged in SAB). 
+
 ## Features
 
 - Automated grading workflow based on standard project evaluation criteria

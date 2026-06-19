@@ -3,6 +3,7 @@ package main
 import (
 	"appbuilder-grader/grader"
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -35,6 +36,7 @@ func (h *GCSHandler) FetchGCSSecrets(ctx context.Context) {
 	// Path is "s3://{secrets bucket}/jenkins/publish/google_play_store/{publisherId}/playstore_api.json"
 	// Fetch secrets file from s3 and save to /tmp/playstore_api.json
 	if h.Client == nil || h.GCSBucket == "" || h.PublisherId == "" {
+		fmt.Printf("GCS access not provided or not configured properly, skipping GCS secrets fetch\n")
 		return
 	}
 

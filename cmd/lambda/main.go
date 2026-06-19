@@ -36,9 +36,11 @@ func main() {
 		appId: grading.project.app_id,
 		name: grading.project.project_name,
 		languageCode: grading.project.language_code,
-		s3Url: grading.project_url
+		s3Url: grading.project_url,
+		gcsBucket: grading.gcs_bucket
 	},
-	publisherId: grading.publisher_id
+	publisherId: grading.publisher_id,
+	reportLanguage: "en"
 }
 */
 
@@ -48,13 +50,13 @@ type Project struct {
 	Name         	string `json:"name"`
 	LanguageCode 	string `json:"languageCode"`
 	S3Url        	string `json:"s3Url"`
+	GCSBucket		string  `json:"gcsBucket"`
 }
 type LambdaRequest struct {
 	ReportId     	string  `json:"reportId"`
 	Project      	Project `json:"project"`
 	PublisherId  	string  `json:"publisherId"`
 	ReportLanguage 	string  `json:"reportLanguage"`
-	GCSBucket		string  `json:"gcsBucket"`
 }
 
 type LambdaResponse struct {
@@ -108,7 +110,7 @@ func HandleLambda(ctx context.Context, request LambdaRequest) (LambdaResponse, e
 	}
 	client := s3.NewFromConfig(awsCfg)
 
-	gcsHandler := NewGCSHandler(request.GCSBucket, request.PublisherId, client)
+	gcsHandler := NewGCSHandler(request.Project.GCSBucket, request.PublisherId, client)
 	gcsHandler.FetchGCSSecrets(ctx)
 
 	g := grader.NewGrader(targetDir)
